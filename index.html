@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Habit Deck — 습관 카드</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#eaf0ec;
+    --ink:#1e2a26;
+    --muted:#63756d;
+    --card-front:#ffffff;
+    --card-back:#234e4a;
+    --card-back-text:#eaf0ec;
+    --marigold:#e8a33d;
+    --plum:#6b4763;
+    --teal:#2b5f5c;
+    --line:#d7ded9;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:'Inter', sans-serif;
+    min-height:100vh;
+  }
+  header{
+    max-width:1080px; margin:0 auto; padding:48px 28px 12px;
+  }
+  .eyebrow{ font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600; }
+  h1{
+    font-family:'Space Grotesk', sans-serif; font-weight:600; font-size:36px;
+    margin-top:8px; letter-spacing:-.01em;
+  }
+  .stats-row{
+    display:flex; gap:28px; margin-top:20px; flex-wrap:wrap;
+  }
+  .stat{ display:flex; flex-direction:column; }
+  .stat b{ font-family:'Space Grotesk', sans-serif; font-size:26px; }
+  .stat span{ font-size:12px; color:var(--muted); margin-top:2px; }
+
+  .hint{
+    max-width:1080px; margin:0 auto; padding:0 28px; font-size:13px; color:var(--muted); margin-top:6px;
+  }
+
+  .deck{
+    max-width:1080px; margin:26px auto 60px; padding:0 28px;
+    display:grid; grid-template-columns:repeat(3,1fr); gap:22px;
+  }
+
+  .card-slot{ perspective:1400px; height:230px; }
+  .card{
+    position:relative; width:100%; height:100%;
+    transform-style:preserve-3d;
+    transition:transform .7s cubic-bezier(.2,.8,.2,1);
+    cursor:pointer;
+  }
+  .card.flipped{ transform:rotateY(180deg); }
+
+  .face{
+    position:absolute; inset:0; backface-visibility:hidden;
+    border-radius:18px; padding:20px;
+    box-shadow:0 16px 34px -18px rgba(30,42,38,.35);
+    display:flex; flex-direction:column;
+  }
+  .front{
+    background:var(--card-front);
+    justify-content:space-between;
+  }
+  .front .top{ display:flex; justify-content:space-between; align-items:flex-start; }
+  .front .icon{
+    width:42px; height:42px; border-radius:12px; display:flex; align-items:center; justify-content:center;
+    font-size:20px;
+  }
+  .front .streak{
+    text-align:right;
+  }
+  .front .streak b{ font-family:'Space Grotesk', sans-serif; font-size:24px; }
+  .front .streak span{ display:block; font-size:11px; color:var(--muted); }
+  .front .name{ font-family:'Space Grotesk', sans-serif; font-size:19px; font-weight:600; }
+  .front .desc{ font-size:12px; color:var(--muted); margin-top:4px; }
+  .front .flip-tip{ font-size:11px; color:var(--muted); align-self:flex-end; }
+
+  .back{
+    background:var(--card-back); color:var(--card-back-text);
+    transform:rotateY(180deg);
+    justify-content:space-between;
+  }
+  .back .name{ font-family:'Space Grotesk', sans-serif; font-size:16px; font-weight:600; }
+  .week{
+    display:grid; grid-template-columns:repeat(7,1fr); gap:6px; margin-top:12px;
+  }
+  .week .d{ text-align:center; }
+  .week .lab{ font-size:10px; opacity:.6; margin-bottom:4px; }
+  .week .box{
+    width:100%; aspect-ratio:1; border-radius:6px; background:rgba(255,255,255,.12);
+  }
+  .week .box.done{ background:var(--marigold); }
+  .back .note{ font-size:12px; opacity:.8; line-height:1.5; }
+
+  @media (max-width:820px){
+    .deck{ grid-template-columns:repeat(2,1fr); }
+  }
+  @media (max-width:560px){
+    .deck{ grid-template-columns:1fr; }
+    h1{ font-size:28px; }
+  }
+  @media (prefers-reduced-motion: reduce){
+    .card{ transition:none; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="eyebrow">Habit Deck</div>
+  <h1>이번 주 습관 카드</h1>
+  <div class="stats-row">
+    <div class="stat"><b id="totalStreak">—</b><span>총 연속 일수 합계</span></div>
+    <div class="stat"><b id="doneToday">—</b><span>오늘 완료</span></div>
+    <div class="stat"><b id="bestHabit">—</b><span>최장 스트릭</span></div>
+  </div>
+</header>
+<div class="hint">카드를 클릭하면 이번 주 기록이 뒤집혀서 보여요.</div>
+
+<div class="deck" id="deck"></div>
+
+<script>
+const palette = ['#e8a33d','#6b4763','#2b5f5c','#c96f5c','#4f7cac','#8a6fb5'];
+
+const habits = [
+  {
+    name:'아침 스트레칭',
+    icon:'🧘',
+    desc:'기상 후 10분',
+    streak:12,
+    color:0,
+    week:[1,1,1,0,1,1,1],
+    note:'화요일에 한 번 놓쳤지만 바로 다시 시작했어요.'
+  },
+  {
+    name:'코딩 30분',
+    icon:'💻',
+    desc:'CSS 애니메이션 연습',
+    streak:8,
+    color:1,
+    week:[1,1,1,1,1,0,0],
+    note:'주말엔 아직 리듬을 못 잡음 — 다음 주 목표.'
+  },
+  {
+    name:'물 2L 마시기',
+    icon:'💧',
+    desc:'하루 8잔',
+    streak:21,
+    color:2,
+    week:[1,1,1,1,1,1,1],
+    note:'3주째 완벽 유지 중, 최장 기록 경신.'
+  },
+  {
+    name:'독서 20p',
+    icon:'📖',
+    desc:'취침 전',
+    streak:4,
+    color:3,
+    week:[0,0,1,1,1,1,0],
+    note:'수요일부터 다시 시작해서 감을 잡는 중.'
+  },
+  {
+    name:'산책 3000보',
+    icon:'🚶',
+    desc:'점심 시간 활용',
+    streak:15,
+    color:4,
+    week:[1,1,0,1,1,1,1],
+    note:'비 오는 목요일만 실내 스트레칭으로 대체.'
+  },
+  {
+    name:'식사 기록',
+    icon:'🍽️',
+    desc:'세 끼 사진 남기기',
+    streak:6,
+    color:5,
+    week:[1,1,1,0,1,1,0],
+    note:'주말 기록이 자주 빠짐 — 알림 설정 예정.'
+  },
+];
+
+const dayLabels = ['월','화','수','목','금','토','일'];
+const deck = document.getElementById('deck');
+
+habits.forEach((h, idx)=>{
+  const slot = document.createElement('div');
+  slot.className = 'card-slot';
+
+  const weekBoxes = h.week.map((v,i)=>`
+    <div class="d">
+      <div class="lab">${dayLabels[i]}</div>
+      <div class="box ${v? 'done':''}"></div>
+    </div>
+  `).join('');
+
+  slot.innerHTML = `
+    <div class="card" data-idx="${idx}">
+      <div class="face front">
+        <div class="top">
+          <div class="icon" style="background:${palette[h.color]}22; ">${h.icon}</div>
+          <div class="streak"><b>${h.streak}</b><span>일 연속</span></div>
+        </div>
+        <div>
+          <div class="name">${h.name}</div>
+          <div class="desc">${h.desc}</div>
+        </div>
+        <div class="flip-tip">클릭해서 뒤집기 ↻</div>
+      </div>
+      <div class="face back" style="background:${palette[h.color]}">
+        <div class="name">${h.name} · 이번 주</div>
+        <div class="week">${weekBoxes}</div>
+        <div class="note">${h.note}</div>
+      </div>
+    </div>
+  `;
+  deck.appendChild(slot);
+});
+
+deck.addEventListener('click', (e)=>{
+  const card = e.target.closest('.card');
+  if(!card) return;
+  card.classList.toggle('flipped');
+});
+
+// 상단 요약 통계 계산
+const totalStreak = habits.reduce((s,h)=>s+h.streak,0);
+const doneToday = habits.filter(h=>h.week[h.week.length-1] === 1 || h.week[new Date().getDay()===0?6:new Date().getDay()-1]===1).length;
+const best = habits.reduce((a,b)=> a.streak>b.streak?a:b);
+
+document.getElementById('totalStreak').textContent = totalStreak + '일';
+document.getElementById('doneToday').textContent = doneToday + ' / ' + habits.length;
+document.getElementById('bestHabit').textContent = best.name + ' (' + best.streak + '일)';
+</script>
+</body>
+</html>
